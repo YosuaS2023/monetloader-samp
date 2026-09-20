@@ -211,7 +211,7 @@ monethook::plt_hook<void()> o_cthescripts_process;
 void h_cthescripts_process()
 {
   static bool once = false;
-
+  logger::log<logger::LV_DEBUG, false>(nullptr, "{}", "Hooks ScriptProcess GTASA.so");
   o_cthescripts_process();
   if (!once) {
 #ifdef NEW_INPUT_SYSTEM
@@ -293,11 +293,14 @@ void do_init()
 {
   void* handle = dlopen(compat::gtasa_name.c_str(), RTLD_LAZY);
   monethook::plt_scanner scanner { lib_manager::gtasa_base, lib_manager::gtasa_path.c_str() };
+  logger::log<logger::LV_ERROR, false>(nullptr, "{}", "first scanner!");
   if (!scanner.ok()) {
+    logger::log<logger::LV_ERROR, false>(nullptr, "{}", "library libGTASA.so not found!");
     dlclose(handle);
     return;
   }
 
+  logger::log<logger::LV_ERROR, false>(nullptr, "{}", "last scanner!");
   // ------ Hook addresses ------
   auto cgame_process = scanner.sym("_ZN5CGame7ProcessEv");
   auto cthescripts_init = scanner.sym("_ZN11CTheScripts4InitEv");
@@ -379,22 +382,20 @@ void do_init()
 #endif
 
 #if SAMP_MODE >= 1
-  auto scan_netgame = monethook::scanner::pattern_scan(
-      lib_manager::samp_path,
-      compat::cnetgame_ctor_pattern);
-  auto scan_raknet = monethook::scanner::pattern_scan(
-      lib_manager::samp_path,
-      compat::receiveignorerpc_pattern);
+  void* samp_handle = dlopen(compat::samp_name.c_str(), RTLD_LAZY);
+
+  auto scan_netgame = reinterpret_cast<uintptr_t>(dlsym(samp_handle, compat::cnetgame_ctor_pattern));
+  auto scan_raknet = reinterpret_cast<uintptr_t>(dlsym(samp_handle, compat::receiveignorerpc_pattern));
 
   if (
 #if SAMP_MODE == 1
       lib_manager::samp_base != 0 &&
 #endif
-      scan_netgame.first == monethook::scanner::result::success && scan_raknet.first == monethook::scanner::result::success) {
+      scan_netgame != 0&& scan_raknet != 0) {
     // SA-MP addresses are still valid!
 #ifdef __thumb__
-    scan_netgame.second |= 1;
-    scan_raknet.second |= 1;
+    scan_netgame |= 1;
+    scan_raknet |= 1;
 #endif
 
     o_crunningscript_process = { crunningscript_process, h_crunningscript_process };
@@ -403,7 +404,7 @@ void do_init()
     o_cworld_add.apply();
     o_cworld_remove = { cworld_remove, h_cworld_remove };
     o_cworld_remove.apply();
-    o_netgame_ctor = { scan_netgame.second, h_netgame_ctor };
+    o_netgame_ctor = { scan_netgame, h_netgame_ctor };
     o_netgame_ctor.apply();
 
     if (compat::use_samp_touch_workaround) {
@@ -414,7 +415,7 @@ void do_init()
       o_and_touchevent.apply();
     }
 
-    lib_manager::samp_receive_ignore = scan_raknet.second;
+    lib_manager::samp_receive_ignore = scan_raknet;
   } else {
 #if SAMP_MODE == 2
     // Abort if SA-MP is invalid.
@@ -484,9 +485,13 @@ bool check_libs_loaded()
 
 void init_thread()
 {
+  int count = 0;
   while (!check_libs_loaded()) {
+    count++;
+    logger::log<logger::LV_DEBUG, false>(nullptr, "count {}", count);
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
+  logger::log<logger::LV_DEBUG, false>(nullptr, "{}", "success check libs loaded");
   do_init();
 }
 
@@ -498,6 +503,7 @@ void do_preinit()
   logger::init();
   compat::init();
 
+  logger::log<logger::LV_SYSTEM, false>(nullptr, "{}", "akdjaslkdas");
   if (!check_libs_loaded())
     std::thread { init_thread }.detach(); // Do async loading
   else

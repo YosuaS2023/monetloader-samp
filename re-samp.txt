@@ -1,0 +1,4 @@
+_ZN7RakPeer16ReceiveIgnoreRPCEv // rakpeer_receiveignorerpc
+_ZN7NetGameC2EPKciS1_S1_
+
+_ZN8NV_Event12InsertNewestEP7NVEvent // void __cdecl InsertNewest(NVEvent * ev)

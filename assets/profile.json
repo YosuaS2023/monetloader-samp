@@ -1,0 +1,11 @@
+{
+  "profile_name": "default GTA:2.1 SAMP:NULL",
+  "gtasa_name": "libGTASA.so",
+  "compat_scripts": [],
+  "samp_name": "libAlyn_SAMPMOBILE.so",
+  "receiveignorerpc_pattern": "_ZN7RakPeer16ReceiveIgnoreRPCEv",
+  "cnetgame_ctor_pattern": "_ZN7NetGameC2EPKciS1_S1_",
+  "rakclientinterface_netgame_offset": 536,
+  "use_samp_touch_workaround": false,
+  "nveventinsertnewest_offset": 0
+}

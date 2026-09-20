@@ -19,12 +19,12 @@ void set_default_profile(rapidjson::Document& doc)
 
 #if INTPTR_MAX == INT64_MAX
   doc["profile_name"].SetString("default GTA:2.1 SAMP:NULL", doc.GetAllocator());
-  doc["samp_name"] = "";
-  doc["receiveignorerpc_pattern"] = "";
-  doc["cnetgame_ctor_pattern"] = "";
-  doc["rakclientinterface_netgame_offset"] = 0;
+  doc["samp_name"] = "libAlyn_SAMPMOBILE.so";
+  doc["receiveignorerpc_pattern"] = "_ZN7RakPeer16ReceiveIgnoreRPCEv";
+  doc["cnetgame_ctor_pattern"] = "_ZN7NetGameC2EPKciS1_S1_";
+  doc["rakclientinterface_netgame_offset"] = 536;
   doc["use_samp_touch_workaround"] = false;
-  doc["nveventinsertnewest_offset"] = 0x0;
+  doc["nveventinsertnewest_offset"] = 0;
 #else
   doc["profile_name"].SetString("default GTA:2.0 SAMP:ARZ-15.0.8", doc.GetAllocator());
   doc["samp_name"].SetString("libsamp.so", doc.GetAllocator());
@@ -44,11 +44,6 @@ void set_default_profile(rapidjson::Document& doc)
 void compat::init()
 {
   std::filesystem::path path = file_manager::public_external_storage / "monetloader/compat/profile.json";
-  logger::log<logger::LV_ERROR, false>(nullptr,
-      "{}: {} (at: {})",
-      "failed to parse compat profile file",
-      rapidjson::GetParseError_En(result.Code()),
-      result.Offset());
   // set default profile
 
   rapidjson::Document doc {};
