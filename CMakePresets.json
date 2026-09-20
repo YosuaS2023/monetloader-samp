@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "configurePresets": [
+    {
+      "name": "android-arm64",
+      "displayName": "Android ARM64 (64-bit)",
+      "description": "Build for Android 64-bit devices",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/arm64-v8a",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_TOOLCHAIN_FILE": "C:/Users/stvsh/AppData/Local/Android/Sdk/ndk/26.2.11394342/build/cmake/android.toolchain.cmake",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-21",
+        "ANDROID_STL": "c++_shared"
+      }
+    },
+    {
+      "name": "android-arm32",
+      "displayName": "Android ARMv7 (32-bit)",
+      "description": "Build for Android 32-bit devices",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/armeabi-v7a",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_TOOLCHAIN_FILE": "C:/Users/stvsh/AppData/Local/Android/Sdk/ndk/26.2.11394342/build/cmake/android.toolchain.cmake",
+        "ANDROID_ABI": "armeabi-v7a",
+        "ANDROID_PLATFORM": "android-21",
+        "ANDROID_STL": "c++_shared"
+      }
+    }
+  ]
+}
