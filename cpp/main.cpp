@@ -40,14 +40,14 @@ bool h_crunningscript_process(void* self)
   return result;
 }
 
-monethook::plt_hook<void(CEntity*)> o_cworld_add;
+monethook::hook<void(CEntity*)> o_cworld_add;
 void h_cworld_add(CEntity* entity)
 {
   o_cworld_add(entity);
   game::netinfo::add(entity); // If entity is added after player or vehicle RPC add, it is them
 }
 
-monethook::plt_hook<void(CEntity*)> o_cworld_remove;
+monethook::hook<void(CEntity*)> o_cworld_remove;
 void h_cworld_remove(CEntity* entity)
 {
   game::netinfo::remove(entity); // If entity is removed after player or vehicle RPC remove, it is them
@@ -66,7 +66,7 @@ std::deque<touch_info> g_touch_queue;
 
 void submit_touch(int type, int num, int x, int y);
 
-monethook::plt_hook<void(int, int, int, int)> o_and_touchevent;
+monethook::hook<void(int, int, int, int)> o_and_touchevent;
 void h_and_touchevent(int type, int num, int x, int y)
 {
   if (lua::script_manager::initialized()) {
@@ -181,7 +181,7 @@ void process_touch()
 bool g_had_run_lua;
 bool g_game_restarted;
 
-monethook::plt_hook<void()> o_cgame_process;
+monethook::hook<void()> o_cgame_process;
 void h_cgame_process()
 {
   g_had_run_lua = false;
@@ -200,14 +200,14 @@ void h_cgame_process()
   }
 }
 
-monethook::plt_hook<void()> o_cthescripts_init;
+monethook::hook<void()> o_cthescripts_init;
 void h_cthescripts_init()
 {
   g_game_restarted = true; // Scripts are being reinitialized
   o_cthescripts_init();
 }
 
-monethook::plt_hook<void()> o_cthescripts_process;
+monethook::hook<void()> o_cthescripts_process;
 void h_cthescripts_process()
 {
   static bool once = false;
@@ -235,7 +235,7 @@ void h_cthescripts_process()
   g_had_run_lua = true;
 }
 
-monethook::plt_hook<void()> o_cgame_shutdown;
+monethook::hook<void()> o_cgame_shutdown;
 void h_cgame_shutdown()
 {
   lua::script_manager::shutdown();
@@ -245,7 +245,7 @@ void h_cgame_shutdown()
 // ------ Render ------
 bool g_has_to_do_render;
 
-monethook::plt_hook<void()> o_chid_flushqueuedtext;
+monethook::hook<void()> o_chid_flushqueuedtext;
 void h_chid_flushqueuedtext()
 {
   o_chid_flushqueuedtext();
@@ -287,147 +287,467 @@ void* h_netgame_ctor(char* self, const char* address, int port, const char* nick
   return result;
 }
 #endif
+inline const char* safe_dlerror()
+{
+  const char* e = dlerror();
+  return e ? e : "(no error)";
+}
 
-// ------ Init ------
 void do_init()
 {
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: ENTER");
+
   void* handle = dlopen(compat::gtasa_name.c_str(), RTLD_LAZY);
-  monethook::plt_scanner scanner { lib_manager::gtasa_base, lib_manager::gtasa_path.c_str() };
-  logger::log<logger::LV_ERROR, false>(nullptr, "{}", "first scanner!");
-  if (!scanner.ok()) {
-    logger::log<logger::LV_ERROR, false>(nullptr, "{}", "library libGTASA.so not found!");
-    dlclose(handle);
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: dlopen('{}') handle={}", compat::gtasa_name, handle);
+  if (!handle) {
+    logger::log<logger::LV_ERROR, false>(nullptr,
+        "do_init: dlopen GTASA GAGAL: {}", safe_dlerror());
     return;
   }
 
-  logger::log<logger::LV_ERROR, false>(nullptr, "{}", "last scanner!");
   // ------ Hook addresses ------
-  auto cgame_process = scanner.sym("_ZN5CGame7ProcessEv");
-  auto cthescripts_init = scanner.sym("_ZN11CTheScripts4InitEv");
-  auto cthescripts_process = scanner.sym("_ZN11CTheScripts7ProcessEv");
-  auto cgame_shutdown = scanner.sym("_ZN5CGame8ShutdownEv");
-  auto chid_flushqueuedtext = scanner.sym("_ZN4CHID15FlushQueuedTextEv");
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: === Hook addresses ===");
+
+  dlerror();
+  auto cgame_process = reinterpret_cast<uintptr_t>(dlsym(handle, "_ZN5CGame7ProcessEv"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: cgame_process=0x{:x} (dlerror='{}')", cgame_process, safe_dlerror());
+
+  dlerror();
+  auto cthescripts_init = reinterpret_cast<uintptr_t>(dlsym(handle, "_ZN11CTheScripts4InitEv"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: cthescripts_init=0x{:x} (dlerror='{}')", cthescripts_init, safe_dlerror());
+
+  dlerror();
+  auto cthescripts_process = reinterpret_cast<uintptr_t>(dlsym(handle, "_ZN11CTheScripts7ProcessEv"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: cthescripts_process=0x{:x} (dlerror='{}')", cthescripts_process, safe_dlerror());
+
+  dlerror();
+  auto cgame_shutdown = reinterpret_cast<uintptr_t>(dlsym(handle, "_ZN5CGame8ShutdownEv"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: cgame_shutdown=0x{:x} (dlerror='{}')", cgame_shutdown, safe_dlerror());
+
+  dlerror();
+  auto chid_flushqueuedtext = reinterpret_cast<uintptr_t>(dlsym(handle, "_ZN4CHID15FlushQueuedTextEv"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: chid_flushqueuedtext=0x{:x} (dlerror='{}')", chid_flushqueuedtext, safe_dlerror());
+
+  dlerror();
   auto opengl_cameraendupdate = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z24_rwOpenGLCameraEndUpdatePvS_i"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: opengl_cameraendupdate=0x{:x} (dlerror='{}')", opengl_cameraendupdate, safe_dlerror());
 
 #if SAMP_MODE >= 1
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: === SAMP-mode hook addresses ===");
+
+  dlerror();
   auto crunningscript_process = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN14CRunningScript7ProcessEv"));
-  auto cworld_add = scanner.sym("_ZN6CWorld3AddEP7CEntity");
-  auto cworld_remove = scanner.sym("_ZN6CWorld6RemoveEP7CEntity");
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: crunningscript_process=0x{:x} (dlerror='{}')", crunningscript_process, safe_dlerror());
+
+  dlerror();
+  auto cworld_add = reinterpret_cast<uintptr_t>(dlsym(handle, "_ZN6CWorld3AddEP7CEntity"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: cworld_add=0x{:x} (dlerror='{}')", cworld_add, safe_dlerror());
+
+  dlerror();
+  auto cworld_remove = reinterpret_cast<uintptr_t>(dlsym(handle, "_ZN6CWorld6RemoveEP7CEntity"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: cworld_remove=0x{:x} (dlerror='{}')", cworld_remove, safe_dlerror());
 #endif
 
   // ------ GOT addresses ------
-  lib_manager::got_and_touchevent = scanner.sym("_Z14AND_TouchEventiiii");
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: === GOT addresses ===");
+  dlerror();
+  lib_manager::got_and_touchevent = reinterpret_cast<uintptr_t>(dlsym(handle, "_Z14AND_TouchEventiiii"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: got_and_touchevent=0x{:x} (dlerror='{}')", lib_manager::got_and_touchevent, safe_dlerror());
 
   // ------ Common addresses ------
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: === Common addresses ===");
+
+  dlerror();
   lib_manager::process_one_command = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN14CRunningScript17ProcessOneCommandEv"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: process_one_command=0x{:x} (dlerror='{}')", lib_manager::process_one_command, safe_dlerror());
+
+  dlerror();
   lib_manager::ctouchinterface_istouched = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN15CTouchInterface9IsTouchedENS_9WidgetIDsEP9CVector2Di"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: ctouchinterface_istouched=0x{:x} (dlerror='{}')", lib_manager::ctouchinterface_istouched, safe_dlerror());
+
+  dlerror();
   lib_manager::ascii_to_gxt_char = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z14AsciiToGxtCharPKcPt"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: ascii_to_gxt_char=0x{:x} (dlerror='{}')", lib_manager::ascii_to_gxt_char, safe_dlerror());
+
+  dlerror();
   lib_manager::gxt_char_to_ascii = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z14GxtCharToAsciiPth"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: gxt_char_to_ascii=0x{:x} (dlerror='{}')", lib_manager::gxt_char_to_ascii, safe_dlerror());
+
+  dlerror();
   lib_manager::add_big_message = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN9CMessages13AddBigMessageEPtjt"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: add_big_message=0x{:x} (dlerror='{}')", lib_manager::add_big_message, safe_dlerror());
+
+  dlerror();
   lib_manager::add_message = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN9CMessages10AddMessageEPKcPtjtb"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: add_message=0x{:x} (dlerror='{}')", lib_manager::add_message, safe_dlerror());
+
+  dlerror();
   lib_manager::add_message_jumpq = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN9CMessages15AddMessageJumpQEPKcPtjtb"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: add_message_jumpq=0x{:x} (dlerror='{}')", lib_manager::add_message_jumpq, safe_dlerror());
+
+  dlerror();
   lib_manager::process_line_of_sight = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CWorld18ProcessLineOfSightERK7CVectorS2_R9CColPointRP7CEntitybbbbbbbb"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: process_line_of_sight=0x{:x} (dlerror='{}')", lib_manager::process_line_of_sight, safe_dlerror());
+
+  dlerror();
   lib_manager::calc_screen_coors = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN7CSprite15CalcScreenCoorsERK5RwV3dPS0_PfS4_bb"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: calc_screen_coors=0x{:x} (dlerror='{}')", lib_manager::calc_screen_coors, safe_dlerror());
 
   // ------ Render addresses ------
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: === Render addresses ===");
+
+  dlerror();
   lib_manager::set_scissor = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN7CWidget10SetScissorER5CRect"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: set_scissor=0x{:x} (dlerror='{}')", lib_manager::set_scissor, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_render_state_get = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z16RwRenderStateGet13RwRenderStatePv"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_render_state_get=0x{:x} (dlerror='{}')", lib_manager::rw_render_state_get, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_render_state_set = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z16RwRenderStateSet13RwRenderStatePv"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_render_state_set=0x{:x} (dlerror='{}')", lib_manager::rw_render_state_set, safe_dlerror());
+
+  dlerror();
   lib_manager::rwim2d_render_indexed_primitive = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z35RwIm2DRenderIndexedPrimitive_BUGFIX15RwPrimitiveTypeP14RwOpenGLVertexiPti"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rwim2d_render_indexed_primitive=0x{:x} (dlerror='{}')", lib_manager::rwim2d_render_indexed_primitive, safe_dlerror());
+
+  dlerror();
   lib_manager::rwim2d_get_near_screen_z = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z20RwIm2DGetNearScreenZv"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rwim2d_get_near_screen_z=0x{:x} (dlerror='{}')", lib_manager::rwim2d_get_near_screen_z, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_raster_destroy = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z15RwRasterDestroyP8RwRaster"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_raster_destroy=0x{:x} (dlerror='{}')", lib_manager::rw_raster_destroy, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_raster_create = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z14RwRasterCreateiiii"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_raster_create=0x{:x} (dlerror='{}')", lib_manager::rw_raster_create, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_raster_set_from_image = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z20RwRasterSetFromImageP8RwRasterP7RwImage"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_raster_set_from_image=0x{:x} (dlerror='{}')", lib_manager::rw_raster_set_from_image, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_raster_lock = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z12RwRasterLockP8RwRasterhi"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_raster_lock=0x{:x} (dlerror='{}')", lib_manager::rw_raster_lock, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_raster_unlock = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z14RwRasterUnlockP8RwRaster"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_raster_unlock=0x{:x} (dlerror='{}')", lib_manager::rw_raster_unlock, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_image_create = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z13RwImageCreateiii"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_image_create=0x{:x} (dlerror='{}')", lib_manager::rw_image_create, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_image_allocate_pixels = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z21RwImageAllocatePixelsP7RwImage"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_image_allocate_pixels=0x{:x} (dlerror='{}')", lib_manager::rw_image_allocate_pixels, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_image_find_raster_format = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z23RwImageFindRasterFormatP7RwImageiPiS1_S1_S1_"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_image_find_raster_format=0x{:x} (dlerror='{}')", lib_manager::rw_image_find_raster_format, safe_dlerror());
+
+  dlerror();
   lib_manager::rw_image_destroy = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z14RwImageDestroyP7RwImage"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rw_image_destroy=0x{:x} (dlerror='{}')", lib_manager::rw_image_destroy, safe_dlerror());
+
+  dlerror();
   lib_manager::rt_png_image_read = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_Z14RtPNGImageReadPKc"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rt_png_image_read=0x{:x} (dlerror='{}')", lib_manager::rt_png_image_read, safe_dlerror());
 
   // ------ Variable addresses ------
-  lib_manager::ped_pool = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CPools11ms_pPedPoolE"));
-  lib_manager::vehicle_pool = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CPools15ms_pVehiclePoolE"));
-  lib_manager::object_pool = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CPools14ms_pObjectPoolE"));
-  lib_manager::radar_traces = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CRadar13ms_RadarTraceE"));
-  lib_manager::mobile_menu = reinterpret_cast<std::uintptr_t>(dlsym(handle, "gMobileMenu"));
-  lib_manager::pause_1 = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CTimer11m_UserPauseE"));
-  lib_manager::pause_2 = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CTimer11m_CodePauseE"));
-  lib_manager::rsglobal = reinterpret_cast<std::uintptr_t>(dlsym(handle, "RsGlobal"));
-  lib_manager::thetext = reinterpret_cast<std::uintptr_t>(dlsym(handle, "TheText"));
-  lib_manager::thecamera = reinterpret_cast<std::uintptr_t>(dlsym(handle, "TheCamera"));
-  lib_manager::recip_near_clip = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN9CSprite2d13RecipNearClipE"));
-  lib_manager::pads = reinterpret_cast<std::uintptr_t>(dlsym(handle, "Pads"));
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: === Variable addresses ===");
 
-  customgxt::init(scanner);
-  dlclose(handle);
+  dlerror();
+  lib_manager::ped_pool = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CPools11ms_pPedPoolE"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: ped_pool=0x{:x} (dlerror='{}')", lib_manager::ped_pool, safe_dlerror());
+
+  dlerror();
+  lib_manager::vehicle_pool = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CPools15ms_pVehiclePoolE"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: vehicle_pool=0x{:x} (dlerror='{}')", lib_manager::vehicle_pool, safe_dlerror());
+
+  dlerror();
+  lib_manager::object_pool = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CPools14ms_pObjectPoolE"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: object_pool=0x{:x} (dlerror='{}')", lib_manager::object_pool, safe_dlerror());
+
+  dlerror();
+  lib_manager::radar_traces = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CRadar13ms_RadarTraceE"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: radar_traces=0x{:x} (dlerror='{}')", lib_manager::radar_traces, safe_dlerror());
+
+  dlerror();
+  lib_manager::mobile_menu = reinterpret_cast<std::uintptr_t>(dlsym(handle, "gMobileMenu"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: mobile_menu=0x{:x} (dlerror='{}')", lib_manager::mobile_menu, safe_dlerror());
+
+  dlerror();
+  lib_manager::pause_1 = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CTimer11m_UserPauseE"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: pause_1=0x{:x} (dlerror='{}')", lib_manager::pause_1, safe_dlerror());
+
+  dlerror();
+  lib_manager::pause_2 = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN6CTimer11m_CodePauseE"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: pause_2=0x{:x} (dlerror='{}')", lib_manager::pause_2, safe_dlerror());
+
+  dlerror();
+  lib_manager::rsglobal = reinterpret_cast<std::uintptr_t>(dlsym(handle, "RsGlobal"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: rsglobal=0x{:x} (dlerror='{}')", lib_manager::rsglobal, safe_dlerror());
+
+  dlerror();
+  lib_manager::thetext = reinterpret_cast<std::uintptr_t>(dlsym(handle, "TheText"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: thetext=0x{:x} (dlerror='{}')", lib_manager::thetext, safe_dlerror());
+
+  dlerror();
+  lib_manager::thecamera = reinterpret_cast<std::uintptr_t>(dlsym(handle, "TheCamera"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: thecamera=0x{:x} (dlerror='{}')", lib_manager::thecamera, safe_dlerror());
+
+  dlerror();
+  lib_manager::recip_near_clip = reinterpret_cast<std::uintptr_t>(dlsym(handle, "_ZN9CSprite2d13RecipNearClipE"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: recip_near_clip=0x{:x} (dlerror='{}')", lib_manager::recip_near_clip, safe_dlerror());
+
+  dlerror();
+  lib_manager::pads = reinterpret_cast<std::uintptr_t>(dlsym(handle, "Pads"));
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: pads=0x{:x} (dlerror='{}')", lib_manager::pads, safe_dlerror());
+
+  // ------ customgxt ------
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: === customgxt::init ===");
+  customgxt::init(handle);
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: customgxt::init DONE");
+
+  // dlclose(handle);
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: dlclose GTASA done");
 
   // ------ Hooking ------
-  o_cgame_process = { cgame_process, h_cgame_process };
-  o_cgame_process.apply();
-  o_cthescripts_init = { cthescripts_init, h_cthescripts_init };
-  o_cthescripts_init.apply();
-  o_cthescripts_process = { cthescripts_process, h_cthescripts_process };
-  o_cthescripts_process.apply();
-  o_cgame_shutdown = { cgame_shutdown, h_cgame_shutdown };
-  o_cgame_shutdown.apply();
-  o_chid_flushqueuedtext = { chid_flushqueuedtext, h_chid_flushqueuedtext };
-  o_chid_flushqueuedtext.apply();
-  o_opengl_cameraendupdate = { opengl_cameraendupdate, h_opengl_cameraendupdate };
-  o_opengl_cameraendupdate.apply();
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: === Hooking GTASA ===");
+
+  if (cgame_process != 0) {
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply cgame_process (0x{:x})", cgame_process);
+    o_cgame_process = { cgame_process, h_cgame_process };
+    o_cgame_process.apply();
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: cgame_process OK");
+  } else {
+    logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP cgame_process (NULL)");
+  }
+
+  if (cthescripts_init != 0) {
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply cthescripts_init (0x{:x})", cthescripts_init);
+    o_cthescripts_init = { cthescripts_init, h_cthescripts_init };
+    o_cthescripts_init.apply();
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: cthescripts_init OK");
+  } else {
+    logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP cthescripts_init (NULL)");
+  }
+
+  if (cthescripts_process != 0) {
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply cthescripts_process (0x{:x})", cthescripts_process);
+    o_cthescripts_process = { cthescripts_process, h_cthescripts_process };
+    o_cthescripts_process.apply();
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: cthescripts_process OK");
+  } else {
+    logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP cthescripts_process (NULL)");
+  }
+
+  if (cgame_shutdown != 0) {
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply cgame_shutdown (0x{:x})", cgame_shutdown);
+    o_cgame_shutdown = { cgame_shutdown, h_cgame_shutdown };
+    o_cgame_shutdown.apply();
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: cgame_shutdown OK");
+  } else {
+    logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP cgame_shutdown (NULL)");
+  }
+
+  if (chid_flushqueuedtext != 0) {
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply chid_flushqueuedtext (0x{:x})", chid_flushqueuedtext);
+    o_chid_flushqueuedtext = { chid_flushqueuedtext, h_chid_flushqueuedtext };
+    o_chid_flushqueuedtext.apply();
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: chid_flushqueuedtext OK");
+  } else {
+    logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP chid_flushqueuedtext (NULL)");
+  }
+
+  if (opengl_cameraendupdate != 0) {
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply opengl_cameraendupdate (0x{:x})", opengl_cameraendupdate);
+    o_opengl_cameraendupdate = { opengl_cameraendupdate, h_opengl_cameraendupdate };
+    o_opengl_cameraendupdate.apply();
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: opengl_cameraendupdate OK");
+  } else {
+    logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP opengl_cameraendupdate (NULL)");
+  }
+
 #if SAMP_MODE == 0
-  o_and_touchevent = { lib_manager::got_and_touchevent, h_and_touchevent };
-  o_and_touchevent.apply();
+  if (lib_manager::got_and_touchevent != 0) {
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: SAMP_MODE==0, apply and_touchevent");
+    o_and_touchevent = { lib_manager::got_and_touchevent, h_and_touchevent };
+    o_and_touchevent.apply();
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: and_touchevent OK");
+  } else {
+    logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP and_touchevent (NULL)");
+  }
 #endif
 
 #if SAMP_MODE >= 1
-  void* samp_handle = dlopen(compat::samp_name.c_str(), RTLD_LAZY);
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: === SA-MP init ===");
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: dlopen samp='{}'", compat::samp_name);
 
-  auto scan_netgame = reinterpret_cast<uintptr_t>(dlsym(samp_handle, compat::cnetgame_ctor_pattern));
-  auto scan_raknet = reinterpret_cast<uintptr_t>(dlsym(samp_handle, compat::receiveignorerpc_pattern));
+  dlerror();
+  void* samp_handle = dlopen(compat::samp_name.c_str(), RTLD_LAZY);
+  logger::log<logger::LV_DEBUG, false>(nullptr,
+      "do_init: samp_handle={} (dlerror='{}')", samp_handle, safe_dlerror());
+
+  if (!samp_handle) {
+    logger::log<logger::LV_ERROR, false>(nullptr,
+        "do_init: dlopen SAMP GAGAL: {}", safe_dlerror());
+  }
+
+  if (samp_handle) {
+    lib_manager::samp_base = 1;   // ← marker bahwa libsamp sudah loaded
+  }
+
+  uintptr_t scan_netgame = 0;
+  uintptr_t scan_raknet = 0;
+  if (samp_handle) {
+    dlerror();
+    scan_netgame = reinterpret_cast<uintptr_t>(dlsym(samp_handle, compat::cnetgame_ctor_pattern));
+    logger::log<logger::LV_DEBUG, false>(nullptr,
+        "do_init: scan_netgame=0x{:x} symbol='{}' (dlerror='{}')",
+        scan_netgame, compat::cnetgame_ctor_pattern, safe_dlerror());
+
+    dlerror();
+    scan_raknet = reinterpret_cast<uintptr_t>(dlsym(samp_handle, compat::receiveignorerpc_pattern));
+    logger::log<logger::LV_DEBUG, false>(nullptr,
+        "do_init: scan_raknet=0x{:x} symbol='{}' (dlerror='{}')",
+        scan_raknet, compat::receiveignorerpc_pattern, safe_dlerror());
+  }
 
   if (
 #if SAMP_MODE == 1
       lib_manager::samp_base != 0 &&
 #endif
-      scan_netgame != 0&& scan_raknet != 0) {
-    // SA-MP addresses are still valid!
+      scan_netgame != 0 && scan_raknet != 0) {
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: SA-MP valid, apply hooks");
+
 #ifdef __thumb__
     scan_netgame |= 1;
     scan_raknet |= 1;
 #endif
 
-    o_crunningscript_process = { crunningscript_process, h_crunningscript_process };
-    o_crunningscript_process.apply();
-    o_cworld_add = { cworld_add, h_cworld_add };
-    o_cworld_add.apply();
-    o_cworld_remove = { cworld_remove, h_cworld_remove };
-    o_cworld_remove.apply();
+    if (crunningscript_process != 0) {
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply crunningscript_process");
+      o_crunningscript_process = { crunningscript_process, h_crunningscript_process };
+      o_crunningscript_process.apply();
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: crunningscript_process OK");
+    } else {
+      logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP crunningscript_process (NULL)");
+    }
+
+    if (cworld_add != 0) {
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply cworld_add");
+      o_cworld_add = { cworld_add, h_cworld_add };
+      o_cworld_add.apply();
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: cworld_add OK");
+    } else {
+      logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP cworld_add (NULL)");
+    }
+
+    if (cworld_remove != 0) {
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply cworld_remove");
+      o_cworld_remove = { cworld_remove, h_cworld_remove };
+      o_cworld_remove.apply();
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: cworld_remove OK");
+    } else {
+      logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP cworld_remove (NULL)");
+    }
+
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply netgame_ctor (0x{:x})", scan_netgame);
     o_netgame_ctor = { scan_netgame, h_netgame_ctor };
     o_netgame_ctor.apply();
+    logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: netgame_ctor OK");
 
     if (compat::use_samp_touch_workaround) {
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply nveventinsertnewest");
       o_nveventinsertnewest = { lib_manager::gtasa_base + (compat::nveventinsertnewest_offset | 1), h_nveventinsertnewest };
       o_nveventinsertnewest.apply();
-    } else {
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: nveventinsertnewest OK");
+    } else if (lib_manager::got_and_touchevent != 0) {
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply and_touchevent (SAMP path)");
       o_and_touchevent = { lib_manager::got_and_touchevent, h_and_touchevent };
       o_and_touchevent.apply();
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: and_touchevent OK");
+    } else {
+      logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP and_touchevent (NULL)");
     }
 
     lib_manager::samp_receive_ignore = scan_raknet;
+    logger::log<logger::LV_DEBUG, false>(nullptr,
+        "do_init: samp_receive_ignore set to 0x{:x}", lib_manager::samp_receive_ignore);
   } else {
+    logger::log<logger::LV_ERROR, false>(nullptr,
+        "do_init: SA-MP TIDAK VALID! scan_netgame=0x{:x} scan_raknet=0x{:x}",
+        scan_netgame, scan_raknet);
 #if SAMP_MODE == 2
-    // Abort if SA-MP is invalid.
+    logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SAMP_MODE==2, exit(0)");
     exit(0);
 #elif SAMP_MODE == 1
     lib_manager::samp_base = 0;
-
-    o_and_touchevent = { lib_manager::got_and_touchevent, h_and_touchevent };
-    o_and_touchevent.apply();
+    if (lib_manager::got_and_touchevent != 0) {
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: apply and_touchevent (fallback)");
+      o_and_touchevent = { lib_manager::got_and_touchevent, h_and_touchevent };
+      o_and_touchevent.apply();
+      logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: and_touchevent OK");
+    } else {
+      logger::log<logger::LV_ERROR, false>(nullptr, "do_init: SKIP and_touchevent (NULL)");
+    }
 #endif
   }
 #endif
+
+  logger::log<logger::LV_DEBUG, false>(nullptr, "do_init: EXIT sukses");
 }
 
 bool check_libs_loaded()
@@ -483,17 +803,59 @@ bool check_libs_loaded()
   return false;
 }
 
+bool check_libs_via_dlopen()
+{
+  // Cek GTASA
+  void* gtasa_handle = dlopen(compat::gtasa_name.c_str(), RTLD_LAZY | RTLD_NOLOAD);
+  if (!gtasa_handle) {
+    return false;
+  }
+  dlclose(gtasa_handle);
+
+#if SAMP_MODE >= 1
+  // Cek SAMP (kalau nama kosong, skip)
+  if (!compat::samp_name.empty()) {
+    void* samp_handle = dlopen(compat::samp_name.c_str(), RTLD_LAZY | RTLD_NOLOAD);
+    if (!samp_handle) {
+      return false;
+    }
+    dlclose(samp_handle);
+  }
+#endif
+
+  return true;
+}
+
 void init_thread()
 {
   int count = 0;
-  while (!check_libs_loaded()) {
+  while (!check_libs_via_dlopen()) {
     count++;
     logger::log<logger::LV_DEBUG, false>(nullptr, "count {}", count);
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+    // Safety: kalau 15 detik tidak ketemu, paksa lanjut
+    if (count >= 1500) {
+      logger::log<logger::LV_ERROR, false>(nullptr,
+          "timeout nunggu libs, paksa lanjut do_init()");
+      break;
+    }
   }
   logger::log<logger::LV_DEBUG, false>(nullptr, "{}", "success check libs loaded");
   do_init();
 }
+
+// void init_thread()
+// {
+//   int count = 0;
+//   while (!check_libs_loaded()) {
+//     count++;
+//     logger::log<logger::LV_DEBUG, false>(nullptr, "count {}", count);
+//     std::this_thread::sleep_for(std::chrono::milliseconds(10));
+//   }
+//   logger::log<logger::LV_DEBUG, false>(nullptr, "{}", "success check libs loaded");
+//   do_init();
+// }
 
 void do_preinit()
 {
@@ -502,9 +864,11 @@ void do_preinit()
   bass_manager::init();
   logger::init();
   compat::init();
-
+  
+  void* handle = dlopen(compat::gtasa_name.c_str(), RTLD_LAZY);
+  logger::log<logger::LV_DEBUG, false>(nullptr, "dlopen {} ptr {}", compat::gtasa_name.c_str(), handle);
   logger::log<logger::LV_SYSTEM, false>(nullptr, "{}", "akdjaslkdas");
-  if (!check_libs_loaded())
+  if (!check_libs_via_dlopen())
     std::thread { init_thread }.detach(); // Do async loading
   else
     do_init(); // Do sync loading
@@ -522,7 +886,7 @@ extern "C" JNIEXPORT JNICALL jint JNI_OnLoad(JavaVM* vm, void* reserved)
 
 // ------ AML compat ------
 AML_MYMOD(com.monetloader.aml, MonetLoader, PROJECT_VERSION_MAJOR, PROJECT_VERSION_MINOR, PROJECT_VERSION_PATCH, The MonetLoader Team)
-AML_NEEDGAME(com.rockstargames.gtasa)
+// AML_NEEDGAME(com.rockstargames.gtasa)
 
 AML_ENTRYPOINT()
 {

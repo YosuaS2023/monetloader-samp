@@ -5,7 +5,7 @@
 #include "hook/monethook.h"
 
 namespace customgxt {
-void init(monethook::plt_scanner& sc);
+void init(void* gtasa_handle);
 std::string find(const char* gxt_key);
 void add(std::string gxt_key, const char* ascii);
 void remove(std::string gxt_key);
