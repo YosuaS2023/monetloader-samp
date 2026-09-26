@@ -1270,6 +1270,9 @@ void lua::script_manager::register_globals(script& s)
   state["MONET_DPI_SCALE"] = gui::render::get_dpi_scale();
   state["MONET_GTASA_BASE"] = lib_manager::gtasa_base;
   state["MONET_SAMP_BASE"] = lib_manager::samp_base;
+
+  state["MONET_GTASA_SIZE"] = lib_manager::gtasa_size;
+  state["MONET_SAMP_SIZE"] = lib_manager::samp_size;
   state["null"] = sol::light<luajson::null_t> { static_cast<luajson::null_t*>(nullptr) }; // 0.27
 }
 

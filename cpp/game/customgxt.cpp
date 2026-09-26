@@ -13,7 +13,7 @@ namespace {
 int g_gxt_key_id = 1;
 std::unordered_map<std::string, std::uint16_t*> g_custom_gxt_map;
 
-monethook::hook<std::uint16_t*(void*, const char*)> o_ctext_get;
+monethook::plt_hook<std::uint16_t*(void*, const char*)> o_ctext_get;
 std::uint16_t* h_ctext_get(void* self, const char* tag)
 {
   auto it = g_custom_gxt_map.find(tag);
@@ -49,9 +49,9 @@ std::string gxt_key_id_to_string(int value)
 }
 }
 
-void customgxt::init(void* gtasa_handle)  // ← terima handle, bukan scanner
+void customgxt::init(uintptr_t ctextget_got)  // ← terima handle, bukan scanner
 {
-  uintptr_t ctext_get = reinterpret_cast<uintptr_t>(dlsym(gtasa_handle, "_ZN5CText3GetEPKc"));
+  uintptr_t ctext_get = ctextget_got;
   if (ctext_get == 0) {
     logger::log<logger::LV_ERROR, false>(nullptr, "{}", "customgxt: CText::Get symbol tidak ditemukan");
     return;

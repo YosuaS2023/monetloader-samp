@@ -220,6 +220,11 @@ class hook<R(Args...)> {
     return hooked_;
   }
 
+  uintptr_t trampoline_address() const
+  {
+      return reinterpret_cast<uintptr_t>(trampoline_);
+  }
+  
   R operator()(Args... args)
   {
     return trampoline_(std::forward<Args>(args)...);

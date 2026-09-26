@@ -15,3 +15,52 @@
 
 // Pretty much constant
 #define OFF_RAKCLIENTINTERFACE 528
+
+uintptr_t FindPattern(uintptr_t base, size_t size, const char* pattern)
+{
+    std::vector<int> bytes;
+
+    for (const char* p = pattern; *p;)
+    {
+        while (*p == ' ')
+            ++p;
+
+        if (!*p)
+            break;
+
+        if (*p == '?')
+        {
+            bytes.push_back(-1);
+            ++p;
+
+            if (*p == '?')
+                ++p;
+        }
+        else
+        {
+            char* end;
+            bytes.push_back(strtoul(p, &end, 16));
+            p = end;
+        }
+    }
+
+    for (size_t i = 0; i + bytes.size() <= size; ++i)
+    {
+        bool found = true;
+
+        for (size_t j = 0; j < bytes.size(); ++j)
+        {
+            if (bytes[j] != -1 &&
+                *(uint8_t*)(base + i + j) != bytes[j])
+            {
+                found = false;
+                break;
+            }
+        }
+
+        if (found)
+            return base + i;
+    }
+
+    return 0;
+}

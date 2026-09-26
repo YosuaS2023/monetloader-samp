@@ -23,8 +23,8 @@ void set_default_profile(rapidjson::Document& doc)
   doc["receiveignorerpc_pattern"] = "_ZN7RakPeer16ReceiveIgnoreRPCEv";
   doc["cnetgame_ctor_pattern"] = "_ZN7NetGameC2EPKciS1_S1_";
   doc["rakclientinterface_netgame_offset"] = 536;
-  doc["use_samp_touch_workaround"] = false;
-  doc["nveventinsertnewest_offset"] = 0;
+  doc["use_samp_touch_workaround"] = true;
+  doc["nveventinsertnewest_offset"] = "FD 7B BE A9 F4 4F 01 A9 FD 03 00 91 F4 03 00 AA ?? ?? ?? ?? ?? ?? ?? ?? E5 E9 09 94";
 #else
   doc["profile_name"].SetString("default GTA:2.0 SAMP:ARZ-15.0.8", doc.GetAllocator());
   doc["samp_name"].SetString("libsamp.so", doc.GetAllocator());
@@ -107,7 +107,7 @@ void compat::init()
       || !doc.HasMember(s_cnetgame_ctor_pattern) || !doc[s_cnetgame_ctor_pattern].IsString()
       || !doc.HasMember(s_rakclientinterface_netgame_offset) || !doc[s_rakclientinterface_netgame_offset].IsNumber()
       || !doc.HasMember(s_use_samp_touch_workaround) || !doc[s_use_samp_touch_workaround].IsBool()
-      || !doc.HasMember(s_nveventinsertnewest_offset) || !doc[s_nveventinsertnewest_offset].IsNumber()) {
+      || !doc.HasMember(s_nveventinsertnewest_offset) || !doc[s_nveventinsertnewest_offset].IsString()) {
     logger::log<logger::LV_ERROR, false>(nullptr,
         "{}", "invalid compat profile, using default");
     set_default_profile(doc);
@@ -130,7 +130,7 @@ void compat::init()
   cnetgame_ctor_pattern = doc[s_cnetgame_ctor_pattern].GetString();
   rakclientinterface_netgame_offset = static_cast<std::uintptr_t>(doc[s_rakclientinterface_netgame_offset].GetDouble());
   use_samp_touch_workaround = doc[s_use_samp_touch_workaround].GetBool();
-  nveventinsertnewest_offset = static_cast<std::uintptr_t>(doc[s_nveventinsertnewest_offset].GetDouble());
+  nveventinsertnewest_offset = doc[s_nveventinsertnewest_offset].GetString();
 
   logger::log<logger::LV_SYSTEM, false>(nullptr, "{}: {}",
       "loaded compat profile",

@@ -14,5 +14,5 @@ inline const char* receiveignorerpc_pattern;
 inline const char* cnetgame_ctor_pattern;
 inline std::uintptr_t rakclientinterface_netgame_offset;
 inline bool use_samp_touch_workaround;
-inline std::uintptr_t nveventinsertnewest_offset;
+inline const char* nveventinsertnewest_offset;
 }

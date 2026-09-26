@@ -71,6 +71,7 @@ string(TIMESTAMP BUILD_TIMESTAMP "%s")
 target_compile_definitions(${PROJECT_NAME} PRIVATE "PROJECT_BUILD_TIMESTAMP=${BUILD_TIMESTAMP}")
 target_compile_definitions(${PROJECT_NAME} PRIVATE "SAMP_MODE=${SAMP_MODE}")
 target_compile_definitions(${PROJECT_NAME} PRIVATE "NEW_INPUT_SYSTEM=1")
+target_compile_definitions(${PROJECT_NAME} PRIVATE _GNU_SOURCE)
 
 # Version
 if(SAMP_MODE EQUAL 0)

@@ -6,6 +6,6 @@
   "receiveignorerpc_pattern": "_ZN7RakPeer16ReceiveIgnoreRPCEv",
   "cnetgame_ctor_pattern": "_ZN7NetGameC2EPKciS1_S1_",
   "rakclientinterface_netgame_offset": 536,
-  "use_samp_touch_workaround": false,
-  "nveventinsertnewest_offset": 0
+  "use_samp_touch_workaround": true,
+  "nveventinsertnewest_offset": "FD 7B BE A9 F4 4F 01 A9 FD 03 00 91 F4 03 00 AA E0 14 00 D0 ?? ?? ?? ?? ?? ?? ?? ??"
 }

@@ -4,8 +4,10 @@
 
 namespace lib_manager {
 inline std::uintptr_t gtasa_base;
+inline std::size_t gtasa_size;
 inline std::string gtasa_path;
 inline std::uintptr_t samp_base;
+inline std::size_t samp_size;
 inline std::string samp_path;
 
 inline std::uintptr_t samp_receive_ignore;
